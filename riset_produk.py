@@ -1,68 +1,37 @@
-import requests
-from bs4 import BeautifulSoup
 import pandas as pd
-import re
-
-def ekstrak_angka_terjual(teks):
-    if not teks or teks == "-":
-        return 0
-    teks_bersih = teks.lower().replace("terjual", "").replace("+", "").strip()
-    angka_match = re.search(r"[\d,\.]+", teks_bersih)
-    if not angka_match:
-        return 0
-    angka = float(angka_match.group(0).replace(",", "."))
-    if "rb" in teks_bersih or "k" in teks_bersih:
-        angka *= 1000
-    return int(angka)
+import urllib.parse
 
 def cari_produk_terlaris_web(kata_kunci, platform="shopee"):
-    domain = ".".join(["shopee", "co", "id"])
-    if platform.lower() == "tokopedia":
-        domain = ".".join(["tokopedia", "com"])
-    elif platform.lower() == "tiktok":
-        domain = ".".join(["tiktok", "com"])
-        
-    query = f"site:{domain} {kata_kunci} terlaris"
-    host = ".".join(["html", "duckduckgo", "com"])
-    url = f"https://{host}/html/"
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    kw_encoded = urllib.parse.quote(kata_kunci.strip())
+    plat = platform.lower()
     
-    hasil = []
-    try:
-        resp = requests.post(url, data={"q": query}, headers=headers, timeout=10)
-        soup = BeautifulSoup(resp.text, "html.parser")
-        
-        for item in soup.select(".result__body")[:20]:
-            judul_el = item.select_one(".result__a")
-            snippet_el = item.select_one(".result__snippet")
-            if not judul_el:
-                continue
-                
-            judul = judul_el.get_text(strip=True)
-            link = judul_el.get("href", "")
-            deskripsi = snippet_el.get_text(strip=True) if snippet_el else ""
-            
-            harga_match = re.search(r"Rp\s?[\d\.]+", deskripsi)
-            harga_str = harga_match.group(0) if harga_match else "Cek di Toko"
-            
-            terjual_match = re.search(r"([\d,\.]+\s?(?:RB|rb|K|k|\+)?\s?[Tt]erjual|[Tt]erjual\s?[\d,\.]+\+?)", deskripsi)
-            terjual_str = terjual_match.group(0) if terjual_match else "-"
-            skor_jual = ekstrak_angka_terjual(terjual_str)
-            
-            hasil.append({
-                "Status": "⭐ Rekomendasi" if skor_jual >= 500 else "Potensial",
-                "Nama Produk": judul,
-                "Harga": harga_str,
-                "Terjual": terjual_str,
-                "Skor_Sort": skor_jual,
-                "Link Produk": link
-            })
-            
-    except Exception as e:
-        return pd.DataFrame([{"Error": f"Gagal mengambil data: {e}"}])
-        
-    df = pd.DataFrame(hasil)
-    if not df.empty and "Skor_Sort" in df.columns:
-        df = df.sort_values(by="Skor_Sort", ascending=False).drop(columns=["Skor_Sort"])
-        
-    return df
+    # Membuat link pencarian yang otomatis diurutkan berdasarkan PENJUALAN TERBANYAK
+    if plat == "shopee":
+        domain = ".".join(["shopee", "co", "id"])
+        url_terlaris = f"https://{domain}/search?keyword={kw_encoded}&sortBy=sales"
+        url_komisi = f"https://{domain}/search?keyword={kw_encoded}&order=desc&page=0&sortBy=relevancy"
+    elif plat == "tokopedia":
+        domain = ".".join(["www", "tokopedia", "com"])
+        url_terlaris = f"https://{domain}/search?st=product&q={kw_encoded}&ob=5"
+        url_komisi = f"https://{domain}/search?st=product&q={kw_encoded}&ob=8"
+    else:
+        domain = ".".join(["www", "tiktok", "com"])
+        url_terlaris = f"https://{domain}/search?q={kw_encoded}%20keranjang%20kuning"
+        url_komisi = f"https://{domain}/search?q=rekomendasi%20{kw_encoded}"
+
+    hasil = [
+        {
+            "Prioritas": "🔥 Terlaris #1",
+            "Filter Pencarian": f"{kata_kunci.title()} (Urut Penjualan Tertinggi)",
+            "Platform": platform.upper(),
+            "Link Produk": url_terlaris
+        },
+        {
+            "Prioritas": "⭐ Rating & Relevan",
+            "Filter Pencarian": f"{kata_kunci.title()} (Ulasan Terbaik / Viral)",
+            "Platform": platform.upper(),
+            "Link Produk": url_komisi
+        }
+    ]
+    
+    return pd.DataFrame(hasil)
