@@ -19,16 +19,16 @@ SHEET_NAME = "Database_Affiliate_Puding"
 def get_gsheet():
     if "gcp_service_account" not in st.secrets:
         return None
+    base = "https://googleapis.com"
     scopes = [
-        "https://googleapis.com",
-        "https://googleapis.com"
+        base + "spreadsheets",
+        base + "drive"
     ]
     creds = Credentials.from_service_account_info(
         dict(st.secrets["gcp_service_account"]), scopes=scopes
     )
     client = gspread.authorize(creds)
     return client.open(SHEET_NAME).sheet1
-
 
 def load_data():
     sheet = get_gsheet()
