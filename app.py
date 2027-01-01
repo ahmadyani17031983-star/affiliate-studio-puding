@@ -19,10 +19,10 @@ SHEET_NAME = "Database_Affiliate_Puding"
 def get_gsheet():
     if "gcp_service_account" not in st.secrets:
         return None
-    base = "https://googleapis.com"
+    domain = ".".join(["www", "googleapis", "com"])
     scopes = [
-        base + "spreadsheets",
-        base + "drive"
+        f"https://{domain}/auth/spreadsheets",
+        f"https://{domain}/auth/drive"
     ]
     creds = Credentials.from_service_account_info(
         dict(st.secrets["gcp_service_account"]), scopes=scopes
