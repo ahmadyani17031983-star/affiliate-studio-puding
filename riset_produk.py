@@ -4,7 +4,6 @@ import pandas as pd
 import re
 
 def ekstrak_angka_terjual(teks):
-    """Mengubah teks seperti '1,2RB Terjual' menjadi angka murni (1200) untuk diurutkan."""
     if not teks or teks == "-":
         return 0
     teks_bersih = teks.lower().replace("terjual", "").replace("+", "").strip()
@@ -17,17 +16,20 @@ def ekstrak_angka_terjual(teks):
     return int(angka)
 
 def cari_produk_terlaris_web(kata_kunci, platform="shopee"):
-    domain = "shopee.co.id" if platform.lower() == "shopee" else "tokopedia.com"
-    if platform.lower() == "tiktok":
-        domain = "tiktok.com"
+    domain = ".".join(["shopee", "co", "id"])
+    if platform.lower() == "tokopedia":
+        domain = ".".join(["tokopedia", "com"])
+    elif platform.lower() == "tiktok":
+        domain = ".".join(["tiktok", "com"])
         
     query = f"site:{domain} {kata_kunci} terlaris"
-    url = f"https://duckduckgo.com{requests.utils.quote(query)}"
+    host = ".".join(["html", "duckduckgo", "com"])
+    url = f"https://{host}/html/"
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     
     hasil = []
     try:
-        resp = requests.get(url, headers=headers, timeout=10)
+        resp = requests.post(url, data={"q": query}, headers=headers, timeout=10)
         soup = BeautifulSoup(resp.text, "html.parser")
         
         for item in soup.select(".result__body")[:20]:
@@ -61,7 +63,6 @@ def cari_produk_terlaris_web(kata_kunci, platform="shopee"):
         
     df = pd.DataFrame(hasil)
     if not df.empty and "Skor_Sort" in df.columns:
-        # Otomatis urutkan dari penjualan tertinggi ke terendah
         df = df.sort_values(by="Skor_Sort", ascending=False).drop(columns=["Skor_Sort"])
         
     return df
