@@ -29,6 +29,7 @@ def get_gsheet():
     client = gspread.authorize(creds)
     return client.open(SHEET_NAME).sheet1
 
+
 def load_data():
     sheet = get_gsheet()
     if sheet is not None:
