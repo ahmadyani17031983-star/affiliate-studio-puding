@@ -7,13 +7,35 @@ import asyncio
 import edge_tts
 from moviepy import ImageClip, AudioFileClip, CompositeVideoClip
 from riset_produk import cari_produk_terlaris_web
+import gspread
+from google.oauth2.service_account import Credentials
 
 st.set_page_config(page_title="Studio Affiliate Puding & Dapur", page_icon="🍮", layout="centered")
 os.makedirs("output", exist_ok=True)
 DB_FILE = "database_produk.csv"
+SHEET_NAME = "Database_Affiliate_Puding"
 
-# --- FUNGSI DATABASE ---
+# --- FUNGSI DATABASE (GOOGLE SHEETS + FALLBACK CSV) ---
+def get_gsheet():
+    if "gcp_service_account" not in st.secrets:
+        return None
+    scopes = [
+        "https://googleapis.com",
+        "https://googleapis.com"
+    ]
+    creds = Credentials.from_service_account_info(
+        dict(st.secrets["gcp_service_account"]), scopes=scopes
+    )
+    client = gspread.authorize(creds)
+    return client.open(SHEET_NAME).sheet1
+
 def load_data():
+    sheet = get_gsheet()
+    if sheet is not None:
+        records = sheet.get_all_records()
+        if not records:
+            return pd.DataFrame(columns=["kode", "kategori", "nama_produk", "harga", "komisi", "link_affiliate"])
+        return pd.DataFrame(records)
     if not os.path.exists(DB_FILE) or os.stat(DB_FILE).st_size == 0:
         df = pd.DataFrame(columns=["kode", "kategori", "nama_produk", "harga", "komisi", "link_affiliate"])
         df.to_csv(DB_FILE, index=False)
@@ -21,7 +43,14 @@ def load_data():
     return pd.read_csv(DB_FILE)
 
 def save_data(df):
-    df.to_csv(DB_FILE, index=False)
+    sheet = get_gsheet()
+    if sheet is not None:
+        sheet.clear()
+        data_to_write = [df.columns.values.tolist()] + df.fillna("").values.tolist()
+        sheet.update(data_to_write)
+    else:
+        df.to_csv(DB_FILE, index=False)
+
 
 # --- FUNGSI PEMBUAT POSTER (PILLOW) ---
 def buat_poster_tiktok(uploaded_file, kode_produk, nama_produk, teks_hook, nama_toko):
