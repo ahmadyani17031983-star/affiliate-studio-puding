@@ -326,38 +326,37 @@ with tab1:
             st.code(caption_final, language=None)
 with tab2:
     st.subheader("Kelola Daftar Produk Affiliate")
+    
+    # Bersihkan baris kosong jika ada di Google Sheets
+    df_produk = df_produk[df_produk["kode"].astype(str).str.strip() != ""].reset_index(drop=True)
+
     with st.expander("➕ Tambah Produk Affiliate Baru", expanded=False):
         with st.form("form_tambah_produk", clear_on_submit=True):
             c1, c2 = st.columns(2)
             with c1:
                 kode_baru = st.text_input("Kode Produk", value=f"PD-{len(df_produk)+1:03d}")
-                kategori_baru = st.selectbox(
-                    "Kategori",
-                    [
-                        "Cetakan & Loyang",
-                        "Bahan Puding & Kue",
-                        "Kemasan & Parcel",
-                        "Alat Ukir & Dapur",
-                        "Perlengkapan Ibu & Anak",
-                        "Perlengkapan Rumah Tangga",
-                        "Pakaian & Fashion",
-                        "Makanan & Camilan"
-                    ]
-                )
+                kategori_baru = st.selectbox("Kategori", [
+                    "Cetakan & Loyang", 
+                    "Bahan Puding & Kue", 
+                    "Kemasan & Parcel", 
+                    "Alat Ukir & Dapur", 
+                    "Perlengkapan Ibu & Anak"
+                ])
             with c2:
                 harga_baru = st.number_input("Perkiraan Harga (Rp)", min_value=0, step=1000, value=25000)
                 komisi_baru = st.text_input("Komisi (%)", value="8%")
             nama_baru = st.text_input("Nama Produk (Sesuai Toko)")
             link_baru = st.text_input("Link Affiliate (Shopee / TikTok)")
+            
             if st.form_submit_button("Simpan ke Database", use_container_width=True):
                 if nama_baru and link_baru:
                     baris = pd.DataFrame([{
-                        "kode": kode_baru,
+                        "kode": kode_baru.strip(),
                         "kategori": kategori_baru,
-                        "nama_produk": nama_baru,
+                        "nama_produk": nama_baru.strip(),
                         "harga": harga_baru,
-                        "komisi": komisi_baru,
-                        "link_affiliate": link_baru
+                        "komisi": komisi_baru.strip(),
+                        "link_affiliate": link_baru.strip()
                     }])
                     df_produk = pd.concat([df_produk, baris], ignore_index=True)
                     save_data(df_produk)
@@ -365,7 +364,24 @@ with tab2:
                     st.rerun()
                 else:
                     st.error("Nama produk dan link affiliate wajib diisi.")
+
     st.dataframe(df_produk, use_container_width=True, hide_index=True)
+
+    # --- FITUR HAPUS PRODUK ---
+    if not df_produk.empty:
+        with st.expander("🗑️ Hapus Produk dari Database", expanded=False):
+            pilihan_hapus = st.selectbox(
+                "Pilih produk yang ingin dihapus:",
+                df_produk["kode"].astype(str) + " - " + df_produk["nama_produk"].astype(str),
+                key="select_hapus_produk"
+            )
+            if st.button("🗑️ Hapus Produk Terpilih", type="primary", use_container_width=True):
+                kode_hapus = pilihan_hapus.split(" - ")[0]
+                df_produk = df_produk[df_produk["kode"].astype(str) != kode_hapus].reset_index(drop=True)
+                save_data(df_produk)
+                st.warning(f"Produk {kode_hapus} telah dihapus!")
+                st.rerun()
+
 
 with tab3:
     st.subheader("🔥 Mesin Pencari Produk Terlaris")
